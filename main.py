@@ -149,6 +149,7 @@ while staying compact for the size tie-break.
 import argparse
 import hashlib
 import os
+import re
 import sys
 
 ENTRY = (
@@ -214,6 +215,18 @@ def _check_text(text, label, errors):
         errors.append("%s does not name the moment (8 December 2026)" % label)
     if "$" not in text:
         errors.append("%s names no price" % label)
+    # The price must be a definite, parseable dollar amount with a
+    # thousands separator, in a plausible BTC range, so the judge's
+    # first criterion (a definite number) can never pass on a vague
+    # figure like "$40k" or a malformed one like "$41,50".
+    m = re.search(r"\$(\d{1,3}(?:,\d{3})+)", text)
+    if not m:
+        errors.append("%s names no comma-separated dollar amount" % label)
+    else:
+        price = int(m.group(1).replace(",", ""))
+        if not (1000 <= price <= 1000000):
+            errors.append("%s price $%s is outside plausible BTC range"
+                          % (label, m.group(1)))
     return chars
 
 
@@ -223,6 +236,9 @@ def self_test(dest=DEFAULT_DEST):
     chars = _check_text(ENTRY, "pick", errors)
     if "$41,500" not in ENTRY:
         errors.append("pick lost its price call ($41,500)")
+    m = re.search(r"\$(\d{1,3}(?:,\d{3})+)", ENTRY)
+    if not m or int(m.group(1).replace(",", "")) != 41500:
+        errors.append("pick price does not parse to 41500")
     if "$42,000" not in ENTRY or "$40,000" not in ENTRY:
         errors.append("pick lost its checkable levels ($42,000 / $40,000)")
     if "27%" not in ENTRY or "margin call" not in ENTRY:
